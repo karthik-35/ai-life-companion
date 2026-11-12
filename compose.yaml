@@ -1,0 +1,104 @@
+name: alc
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+    target: base
+  environment:
+    ALC_ENVIRONMENT: ${ALC_ENVIRONMENT:-development}
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-alc}:${POSTGRES_PASSWORD:-alc_local_dev}@db:5432/${POSTGRES_DB:-alc}
+    CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://127.0.0.1:5173"]}
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alc_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-alc}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5434}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    <<: *backend
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=8)"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: production
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  test-db:
+    image: pgvector/pgvector:0.8.7-pg17-bookworm
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: alc
+      POSTGRES_PASSWORD: alc_test_only
+      POSTGRES_DB: alc_test
+    ports:
+      - "127.0.0.1:${TEST_POSTGRES_PORT:-5435}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alc -d alc_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  backend-test:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: test
+    profiles: ["test"]
+    environment:
+      ALC_ENVIRONMENT: test
+      TEST_DATABASE_URL: postgresql+psycopg://alc:alc_test_only@test-db:5432/alc_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+
+  frontend-test:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      target: test
+    profiles: ["test"]
+
+volumes:
+  postgres_data:
