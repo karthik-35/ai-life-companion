@@ -22,7 +22,12 @@ export default defineConfig({
     restoreMocks: true,
     coverage: {
       provider: "v8",
-      include: ["src/App.tsx"],
+      include: [
+        "src/App.tsx",
+        "src/AuthApp.tsx",
+        "src/PrivateItems.tsx",
+        "src/auth-api.ts",
+      ],
       reporter: ["text", "lcov"],
     },
   },

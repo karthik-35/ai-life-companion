@@ -48,12 +48,15 @@ def postgres_engine():
 
     # A unique schema per test avoids touching public or colliding with parallel runs.
     schema = "alc_test_" + uuid4().hex
-    admin = create_engine(url, poolclass=NullPool, connect_args={"connect_timeout": 3})
+    admin = create_engine(
+        url, poolclass=NullPool, connect_args={"connect_timeout": 3}, hide_parameters=True
+    )
     with admin.begin() as connection:
         connection.exec_driver_sql(f'CREATE SCHEMA "{schema}"')
     engine = create_engine(
         url,
         poolclass=NullPool,
+        hide_parameters=True,
         connect_args={"connect_timeout": 3, "options": f"-c search_path={schema}"},
     )
     try:

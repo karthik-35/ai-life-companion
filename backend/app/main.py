@@ -4,15 +4,21 @@ from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app import __version__
+from app.auth import router as auth_router
 from app.config import Settings
 from app.db import create_db_engine
+from app.errors import APIError
 from app.health import router
+from app.items import router as items_router
+from app.security import dummy_password_hash
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +29,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        dummy_password_hash()
         try:
             yield
         finally:
@@ -31,7 +38,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
 
     app = FastAPI(
         title="AI Life Companion API",
-        description="Milestone 1A: service and database foundation.",
+        description="Milestone 1B: server-side sessions and user isolation.",
         version=__version__,
         lifespan=lifespan,
     )
@@ -58,7 +65,38 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
+        if request.url.path.startswith(("/api/v1/auth", "/api/v1/items")):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Vary"] = "Cookie"
         return response
+
+    @app.exception_handler(APIError)
+    async def api_error(request: Request, exc: APIError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            content={"error": {"code": exc.code, "message": exc.message}},
+            headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+        # FastAPI's default includes rejected input, potentially containing passwords.
+        return JSONResponse(
+            status_code=422,
+            content={"error": {"code": "validation_error", "message": "Invalid request data"}},
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    async def database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={
+                "error": {
+                    "code": "service_unavailable",
+                    "message": "Service temporarily unavailable",
+                }
+            },
+        )
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
@@ -70,13 +108,15 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
 
     app.include_router(router, prefix="/api/v1")
     app.include_router(router, include_in_schema=False)
+    app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(items_router, prefix="/api/v1")
     # Outer CORS middleware also covers standardized error responses.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
         allow_credentials=False,
-        allow_methods=["GET"],
-        allow_headers=["Content-Type", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-Request-ID", "X-CSRF-Token"],
         expose_headers=["X-Request-ID"],
     )
     return app

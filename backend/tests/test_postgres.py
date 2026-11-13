@@ -15,7 +15,14 @@ pytestmark = pytest.mark.integration
 def test_upgrade_creates_seeded_schema(postgres_engine):
     upgrade_database(postgres_engine)
     with postgres_engine.connect() as connection:
-        assert set(inspect(connection).get_table_names()) == {"alembic_version", "system_metadata"}
+        assert set(inspect(connection).get_table_names()) == {
+            "alembic_version",
+            "system_metadata",
+            "users",
+            "user_sessions",
+            "auth_rate_limits",
+            "workspace_items",
+        }
         assert (
             connection.scalar(
                 select(SystemMetadata.value).where(SystemMetadata.key == "application")

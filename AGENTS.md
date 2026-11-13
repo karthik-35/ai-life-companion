@@ -6,8 +6,9 @@ This file applies to this entire repository and future ALC milestones.
 
 - Inspect the existing repository, branch, status, README, Makefile, architecture,
   and applicable instructions before changing code. Preserve unrelated work.
-- Complete the requested milestone only. Milestone 1A excludes authentication,
-  AI chat, voice AI, user journals, and long-term memory.
+- Complete the requested milestone only. Milestone 1A was verified and pushed at
+  `4227657`. Milestone 1B adds authentication and user isolation. Do not implement
+  AI chat, voice AI, user journals, agents, or long-term memory in this milestone.
 - Add meaningful automated tests and run the actual Makefile quality gates.
   Investigate failures, fix defects, and rerun relevant checks. Never weaken tests
   or replace PostgreSQL integration with SQLite to obtain passing results.
@@ -76,6 +77,11 @@ The frontend lockfile must exist and `npm ci` must succeed. Do not commit or pus
 Milestone 1A as complete until these conditions are verified.
 
 ## Commit messages
+
+Milestone 1B must pass the authentication and isolation gates in
+`docs/verification.md` and `docs/authentication.md` before commit/push. Use the
+user-requested message `feat: add secure authentication and user isolation`.
+Never proceed to Milestone 1C automatically.
 
 Use concise, descriptive messages, for example:
 

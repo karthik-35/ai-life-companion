@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { getSystemStatus } from "./api";
 import type { SystemStatus } from "./api";
 
-export default function App() {
+export default function App({
+  account,
+  children,
+}: {
+  account?: ReactNode;
+  children?: ReactNode;
+}) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [checking, setChecking] = useState(true);
   const [checkNumber, setCheckNumber] = useState(0);
@@ -72,7 +79,7 @@ export default function App() {
             <br />
             Room for what comes next.
           </p>
-          <span className="local-label">LOCAL WORKSPACE · M1A</span>
+          <span className="local-label">LOCAL WORKSPACE · M1B</span>
         </div>
       </aside>
 
@@ -81,7 +88,7 @@ export default function App() {
           <span>
             Workspace <span className="breadcrumb">/ Overview</span>
           </span>
-          <span className="milestone-label">MILESTONE 1A</span>
+          {account ?? <span className="milestone-label">MILESTONE 1B</span>}
         </header>
         <div className="page-content">
           <section className="intro" aria-labelledby="page-title">
@@ -218,6 +225,7 @@ export default function App() {
             </div>
           </section>
 
+          {children}
           <footer className="page-footer">
             <span>AI Life Companion</span>
             <span>Built one thoughtful step at a time.</span>

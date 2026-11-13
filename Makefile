@@ -11,9 +11,10 @@ export UV_CACHE_DIR := $(CURDIR)/.cache/uv
 
 .PHONY: help env install up down logs ps db migrate migration downgrade dev-backend dev-frontend lint format typecheck test test-unit test-backend test-frontend test-frontend-api test-integration test-db test-docker test-docker-down build check smoke
 .PHONY: lock-backend lock-frontend install-backend install-frontend test-tooling test-vite-proxy test-recovery verify git-status github-setup
+.PHONY: smoke-auth auth-prune
 
 help:
-	@echo "ALC Milestone 1A"
+	@echo "ALC Milestone 1B"
 	@echo "  make env             Create .env without overwriting existing configuration"
 	@echo "  make up              Build and start PostgreSQL, migrations, API, and UI"
 	@echo "  make down            Stop services; preserve database data"
@@ -28,9 +29,11 @@ help:
 	@echo "  make test-integration Run PostgreSQL tests against the disposable test DB"
 	@echo "  make test-docker     Run all backend/frontend tests inside Docker"
 	@echo "  make smoke           Check the running stack over HTTP"
+	@echo "  make smoke-auth      Check cookies, CSRF, and protected routes over HTTP"
+	@echo "  make auth-prune      Remove expired authentication metadata (preserves user data)"
 	@echo "  make test-vite-proxy Check Vite's development proxy against the running API"
 	@echo "  make test-recovery   Stop/restart local DB and verify API failure/recovery"
-	@echo "  make verify          Run required Milestone 1A gates; stop on any failure"
+	@echo "  make verify          Run foundation and Milestone 1B gates; stop on any failure"
 	@echo "  make github-setup    Configure private GitHub repo after verified CLI authentication"
 
 env:
@@ -82,7 +85,7 @@ downgrade:
 	cd backend && $(ALEMBIC) downgrade -1
 
 dev-backend:
-	cd backend && $(PY) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+	cd backend && $(PY) -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --no-proxy-headers
 
 dev-frontend:
 	cd frontend && npm run dev -- --host 127.0.0.1
@@ -139,6 +142,12 @@ check: lint typecheck test-unit build
 smoke:
 	$(PYTHON) scripts/smoke.py
 
+smoke-auth:
+	$(PYTHON) scripts/smoke_auth.py
+
+auth-prune:
+	cd backend && $(PY) -m app.maintenance
+
 test-vite-proxy:
 	$(PYTHON) scripts/check_vite_proxy.py
 
@@ -154,6 +163,7 @@ verify:
 	$(MAKE) test-docker
 	$(MAKE) up
 	$(MAKE) smoke
+	$(MAKE) smoke-auth
 	$(MAKE) test-vite-proxy
 	$(MAKE) test-recovery
 

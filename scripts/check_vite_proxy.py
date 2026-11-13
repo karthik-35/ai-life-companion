@@ -9,6 +9,8 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from smoke_auth import check_auth
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -58,6 +60,10 @@ def main() -> None:
                     if response.status != 200 or payload.get("status") != expected:
                         raise SystemExit(f"FAIL Vite proxy {path}")
                 print(f"PASS Vite proxy {path}")
+            check_auth(
+                base,
+                os.environ.get("FRONTEND_URL", "http://localhost:5173").rstrip("/"),
+            )
             if process.poll() is not None:
                 raise SystemExit("Vite exited during proxy validation")
         finally:

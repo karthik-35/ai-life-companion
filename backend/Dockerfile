@@ -10,7 +10,7 @@ COPY backend/migrations ./migrations
 RUN useradd --create-home --uid 10001 alc
 USER alc
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
 
 FROM base AS test
 USER root

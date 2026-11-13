@@ -1,4 +1,4 @@
-name: Foundation checks
+name: ALC acceptance checks
 on: [push, pull_request]
 
 permissions:
@@ -52,6 +52,7 @@ jobs:
       - run: make install-frontend
       - run: make up
       - run: make smoke
+      - run: make smoke-auth
       - run: make test-vite-proxy
       - run: make test-recovery
       - if: failure()

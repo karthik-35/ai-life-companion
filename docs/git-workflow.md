@@ -1,5 +1,11 @@
 # Permanent ALC GitHub delivery workflow
 
+Milestone 1A was verified and pushed at `4227657`. For Milestone 1B, complete the
+authentication gates and update the report before committing with
+`feat: add secure authentication and user isolation`. The foundation's initial
+repository/bootstrap commands below are retained for reference; do not reinitialize
+or replace the existing checkout/remote.
+
 Expected account/repository: **karthik-35/ai-life-companion**. New repository
 visibility: **PRIVATE**. Integration branch: **main**. Remote: **origin**.
 
@@ -65,9 +71,9 @@ and resolve its relationship to the local project before integrating into main.
 ## Verification and staged security review
 
 Implement and test each milestone; use a feature branch when its size warrants one.
-Update documentation. Milestone 1A requires **all** of `make verify` to pass, along
-with lockfile generation and reproducible installation. Blocked/skipped gates
-prevent milestone completion.
+Update documentation. Milestone 1B requires **all** of `make verify` to pass, along
+with reproducible installation from the reviewed locks. Blocked/skipped gates
+prevent milestone completion. Retain the previously verified foundation checks.
 
 Before staging, inspect the full candidate file list and ignore behavior:
 
@@ -81,11 +87,11 @@ Only clearly marked `.env.example` and `.env.test.example` are acceptable enviro
 files. Check previously tracked files separately; adding ignore rules does not
 untrack secrets. Review source and data files for credentials and personal data.
 
-For the initial verified foundation, stage only intended project paths:
+For the verified authentication milestone, stage only intended project paths:
 
 ```sh
-git add AGENTS.md README.md Makefile compose.yaml .gitignore .dockerignore \
-  .env.example .env.test.example .nvmrc .github backend frontend scripts docs
+git add .env.example .github/workflows/ci.yml AGENTS.md README.md Makefile \
+  compose.yaml backend frontend scripts docs
 git diff --cached --name-only
 git diff --cached --stat
 git diff --cached --check
@@ -101,8 +107,8 @@ If anything is uncertain, leave it uncommitted until reviewed. Never add `.env`.
 Only after full verification, staged review, and safe integration into `main`:
 
 ```sh
-git commit -m "chore: establish and verify ALC development foundation"
-git push -u origin main
+git commit -m "feat: add secure authentication and user isolation"
+git push origin main
 git rev-parse HEAD
 git ls-remote origin refs/heads/main
 git status --short --branch

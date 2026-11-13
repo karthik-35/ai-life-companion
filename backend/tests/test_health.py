@@ -117,7 +117,17 @@ def test_openapi_documents_versioned_health_contract(client):
     response = client.get("/openapi.json")
     assert response.status_code == 200
     paths = response.json()["paths"]
-    assert set(paths) == {"/api/v1/health", "/api/v1/ready"}
+    assert set(paths) == {
+        "/api/v1/health",
+        "/api/v1/ready",
+        "/api/v1/auth/csrf",
+        "/api/v1/auth/register",
+        "/api/v1/auth/login",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/me",
+        "/api/v1/items",
+        "/api/v1/items/{item_id}",
+    }
     assert "503" in paths["/api/v1/ready"]["get"]["responses"]
 
 

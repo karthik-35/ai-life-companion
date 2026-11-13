@@ -1,4 +1,238 @@
-# Milestone 1A engineering report
+# ALC engineering report
+
+## Current milestone — 1B: authentication and user isolation
+
+**Status: VERIFIED by the user's successful regular-Mac-terminal `make verify`
+run, reported on 2026-11-12.** All required automated and runtime acceptance gates
+passed. Git delivery is recorded separately below; verification does not imply a
+successful push. Milestone 1A is the verified, pushed baseline at `4227657`. The
+older blocked Codex and 1A investigation records are historical and do not describe
+the final host verification outcome.
+
+### Successful host acceptance — 2026-11-12
+
+The user ran `make verify` in the regular Mac terminal and reported that all checks
+passed. These are host-reported results, not a new Docker run inside Codex.
+
+| Suite/check | Successful host result |
+| --- | --- |
+| Backend unit/security tests | 58 passed |
+| PostgreSQL integration tests | 42 passed, including authentication/isolation and the foundation/pgvector cases |
+| Frontend API tests | 13 passed |
+| React component/authentication tests | 20 passed |
+| Engineering workflow tests | 14 passed |
+| **Unique standard + PostgreSQL tests** | **147 passed** |
+| Docker backend | 100 passed: the same 58 unit + 42 PostgreSQL cases |
+| Docker frontend | 33 passed: the same 13 API + 20 React cases |
+| Python/frontend lint, formatting, TypeScript, production build | Passed as part of the completed `make verify` pipeline |
+| Development/test PostgreSQL and database migrations | Passed |
+| Authentication HTTP smoke | Passed |
+| API, frontend/nginx, and Vite proxy checks | Passed |
+| Actual database failure and recovery | Passed |
+
+Docker's 100 + 33 passes repeat the corresponding suites in containers; they are
+not additional unique tests beyond 147. The integration suite includes migration
+upgrade/rollback/model agreement, password storage/rehash, session expiry/revocation,
+CSRF/rate limiting, and cross-user authorization tests. The user's successful host
+run resolves the previous required database and live-runtime verification blockers.
+No implementation changes were made during delivery finalization; only this report
+and the verification record were updated after that run.
+
+### Implemented behavior
+
+- Validated, canonical, unique email accounts with 15–128 character passwords;
+  salted Argon2id hashing, bounded hashing concurrency, and rehash on valid login.
+- PostgreSQL-backed opaque sessions with digest-only storage, absolute expiration,
+  rotation/revocation, logout, current-user lookup, and protected dependencies.
+- Host-only HttpOnly/SameSite cookies; production uses Secure and `__Host-` cookies,
+  explicit HTTPS origins, and explicit non-example database configuration.
+- Session-bound HMAC CSRF tokens, exact Origin checks, Fetch Metadata checks, and
+  shared persistent IP/account rate counters with `Retry-After` responses.
+- Sanitized errors without credential-bearing request bodies, no authentication
+  material in application logs, and no-store responses for private/auth endpoints.
+- An owner-scoped workspace-label resource with list/create/read/update/delete,
+  forbidden ownership assignment, and indistinguishable foreign/missing IDs.
+- Registration/login UI, protected shell/navigation, refresh restoration, focus/
+  history revalidation, error/retry/logout states, and private-item UI. Session
+  tokens are never stored in browser localStorage/sessionStorage.
+- An authentication-metadata pruning command and cookie/CSRF HTTP smoke checks
+  for the API, nginx, and Vite transports. CI retains every foundation gate.
+
+No chat, memory, voice, journal, agent, or Milestone 1C feature was added.
+See [authentication architecture](authentication.md) for security assumptions,
+proxy trust, rate windows, operational cleanup, and deployment limitations.
+
+### Database change
+
+`0003_auth_and_user_isolation`, following `0002_enable_pgvector`, adds `users`,
+`user_sessions`, `auth_rate_limits`, and `workspace_items`. Unique/check constraints,
+cascading foreign keys, expiry indexes, and the owner/order index match the models.
+Its downgrade removes only these four tables and their data. Existing foundation
+tables, pgvector, Docker volumes, development port 5434, and test port 5435 remain
+unchanged. Offline upgrade/downgrade SQL generation passed in Codex; live migration
+and the integration rollback/re-upgrade checks passed in the user's host run.
+Delivery finalization does not delete volumes or stop services.
+
+### Earlier Codex validation — 2026-11-12 (superseded by host acceptance above)
+
+`make verify` ran its complete `make check` phase successfully, then failed at
+`make db` with Docker API socket permission denied:
+`unix:///Users/karthikpullemla/.docker/run/docker.sock`. This is a restriction of
+the Codex execution environment; it does not establish a host Docker failure.
+
+| Check | Actual result |
+| --- | --- |
+| Backend unit/security tests | 58 passed; 42 integration cases deselected by the unit target |
+| Frontend API contract tests | 13 passed |
+| React dashboard/authentication tests | 20 passed |
+| Engineering workflow tests | 14 passed |
+| **Unique non-integration tests** | **105 passed; 0 failed; 0 skipped** |
+| Python Ruff lint/format | Passed; 31 Python files formatted |
+| Frontend ESLint and TypeScript | Passed |
+| Frontend production build | Passed |
+| Frontend coverage command | Passed: 13 API + 20 UI tests repeated; 93.08% lines, 86.59% branches |
+| Compose test-profile configuration | `docker compose --profile test config --quiet` passed |
+| Installed Python dependencies | `pip check` passed |
+| Python compilation | Passed |
+| Alembic offline upgrade/downgrade SQL | Passed; SQL generation only |
+| Diff whitespace and ignore checks | Passed |
+| PostgreSQL integration target | Blocked at test-DB startup by Docker socket permissions; **42 cases unexecuted** |
+| Clean Python lock installation | Blocked: offline cache lacks the pinned Ruff wheel; download unavailable here |
+
+The frontend coverage rerun is not counted as additional unique tests. The 42
+PostgreSQL cases include all 12 foundation cases and 30 authentication/isolation
+cases. At that point no PostgreSQL case had passed in Codex or been replaced by
+SQLite. Existing assertions were preserved; expected route/table inventories
+include the new schema.
+
+Commands executed include `make verify` (and its lint, typecheck, backend/frontend/
+workflow test and build subtargets), `make test-integration`,
+`cd frontend && npm run test:coverage`, `docker compose --profile test config --quiet`,
+`.venv/bin/python -m pip check`, Python compilation, Alembic offline SQL generation,
+`git diff --check`, Git status/log/remote inspection, and `git check-ignore`.
+The verify log is `.local/validation/milestone-1b-verify.log` (ignored, owner-only).
+
+Normal `make lock-backend` could not reach PyPI from this execution environment.
+Both locks were instead resolved with uv from existing cached distributions,
+retaining all baseline package versions/markers and adding only the six Argon2/
+email-validation packages. These new dependencies were installed in the working
+environment and exercised by the unit tests. A separate clean offline installation
+could not complete because Ruff was not cached; this is not recorded as a passing
+reproducibility check. The frontend dependency manifest/lock were unchanged.
+
+### Changed project files
+
+- Backend: `app/auth.py`, `app/security.py`, `app/errors.py`, `app/items.py`,
+  `app/maintenance.py`, `app/config.py`, `app/main.py`, `app/models.py`,
+  `migrations/versions/0003_auth_and_user_isolation.py`, `pyproject.toml`,
+  `requirements.lock`, `requirements-dev.lock`, and `Dockerfile`.
+- Backend tests: `tests/test_security.py`, `tests/test_auth_postgres.py`,
+  `tests/conftest.py`, `tests/test_health.py`, and `tests/test_postgres.py`.
+- Frontend: `src/AuthApp.tsx`, `src/AuthApp.test.tsx`, `src/PrivateItems.tsx`,
+  `src/auth-api.ts`, `src/auth.css`, `src/App.tsx`, `src/main.tsx`,
+  `vite.config.ts`, and `nginx.conf`.
+- Infrastructure/workflow: `.env.example`, `compose.yaml`, `Makefile`,
+  `.github/workflows/ci.yml`, `scripts/smoke_auth.py`,
+  `scripts/check_vite_proxy.py`, and `AGENTS.md`.
+- Documentation: `README.md`, `docs/authentication.md`, `docs/architecture.md`,
+  `docs/verification.md`, `docs/git-workflow.md`, and this report.
+
+Paths in the backend/frontend groups are relative to those directories. Local
+environment files were not modified. Existing private credentials were preserved.
+
+### Security and Git review
+
+Reviewed the candidate file inventory and changes; a high-confidence private-key/
+credential-pattern scan of 76 project files found no matches. No journal data,
+local databases, caches, build outputs, or unrelated personal files are candidates.
+`git check-ignore` confirms `.env`, `.env.test`, virtual environments, caches,
+`.local`, node_modules, dist, data/journals, private-key and database files are
+ignored. The only tracked environment files are the two safe examples. Public
+local/test fixture passwords are deliberately examples, not deployed credentials.
+The finalization review again checked all 76 project files and the 40 milestone
+candidates, found no credential-pattern matches or unsafe paths/symlinks, and
+confirmed the ignore rules. `git diff --check` passed. A staged review is still
+required on the host because Codex cannot write the Git index.
+
+Branch is `main`; HEAD remains `4227657`. Origin fetch and push URLs are both
+`https://github.com/karthik-35/ai-life-companion.git`. The index is empty; all 1B
+changes remain unstaged/uncommitted. No remote write or history rewrite occurred.
+
+### Git delivery and host fallback
+
+The required acceptance checks have passed on the host. During finalization,
+GitHub CLI 2.102.0 is installed, but `gh api user --jq .login` and repository lookup
+cannot connect to `api.github.com` from Codex. The configured fetch/push origin and
+local branch are correct; authenticated identity, remote visibility/history, and
+remote HEAD cannot be freshly confirmed here. No remote mutation is attempted
+without the required identity check.
+
+Local staging was attempted with the reviewed project paths. Git returned:
+`fatal: Unable to create '.git/index.lock': Operation not permitted`.
+No files were staged and no commit was created; HEAD remains `4227657`. The
+execution policy does not permit escalating these Git filesystem/network actions.
+No push or local/remote hash-match claim is made.
+
+Follow [the delivery workflow](git-workflow.md) in the regular Mac terminal:
+verify the GitHub CLI identity is `karthik-35`, confirm the repository, fetch/review
+remote history, and review the staged file list/diff for secrets. This finalization
+does not require rerunning the already successful acceptance pipeline for doc-only
+updates. Run the following preparation block in the regular Mac terminal. Its
+checks stop if the account, repository, branch, or origin differs, or remote main
+contains work absent from local HEAD; preserve and review that work before delivery.
+
+```sh
+(
+set -eu
+cd ~/Desktop/ai-life-companion
+test "$(gh api user --jq .login)" = karthik-35
+gh repo view karthik-35/ai-life-companion --json nameWithOwner,isPrivate,url,defaultBranchRef
+test "$(git branch --show-current)" = main
+test "$(git remote get-url --all origin)" = https://github.com/karthik-35/ai-life-companion.git
+test "$(git remote get-url --push --all origin)" = https://github.com/karthik-35/ai-life-companion.git
+git fetch origin
+git merge-base --is-ancestor origin/main HEAD
+git status --short --branch
+git add -- .env.example .github/workflows/ci.yml AGENTS.md Makefile README.md compose.yaml backend frontend scripts docs
+git diff --cached --check
+git diff --cached --stat
+git diff --cached
+)
+```
+
+Inspect the staged diff above before running the delivery block below. It should
+contain only the reviewed milestone files and no private environment files,
+credentials, personal data, or generated outputs.
+
+```sh
+(
+set -eu
+cd ~/Desktop/ai-life-companion
+test "$(gh api user --jq .login)" = karthik-35
+test "$(git branch --show-current)" = main
+git commit -m "feat: add secure authentication and user isolation"
+git push origin main
+alc_local_commit=$(git rev-parse HEAD)
+alc_remote_commit=$(git ls-remote origin refs/heads/main | cut -f1)
+printf 'Local: %s\nRemote: %s\n' "$alc_local_commit" "$alc_remote_commit"
+test "$alc_local_commit" = "$alc_remote_commit"
+git status --short --branch
+git log -1 --oneline
+git remote -v
+)
+```
+
+The local and remote hashes must match before delivery is reported complete.
+GitHub delivery remains pending while access is blocked; the software acceptance
+status remains VERIFIED based on the host run. Do not force-push. Stop after 1B.
+
+---
+
+## Historical Milestone 1A investigation records
+
+These are preserved for provenance. The user subsequently completed verification
+and pushed 1A at `4227657`; historical NOT VERIFIED statements below are superseded
+for that baseline, and do not constitute current 1B results.
 
 ## Current focused update — pgvector operator resolution in isolated tests
 

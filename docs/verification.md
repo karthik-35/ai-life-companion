@@ -1,20 +1,50 @@
-# Milestone 1A verification
+# Milestone 1B verification
 
-Status: **NOT VERIFIED** until every required gate below passes. Tests skipped due
-to missing PostgreSQL, missing frontend tools, or blocked runtime access are unmet
-gates. No commit or push is permitted as a completed milestone while these remain.
+Milestone 1A was verified and pushed at `4227657`. These gates apply to the current
+authentication/isolation milestone while retaining all foundation checks.
+
+Status: **VERIFIED** by the user's successful regular-Mac-terminal `make verify`
+run, reported on 2026-11-12. All required automated and runtime gates passed.
+Git commit/push status is tracked separately in `docs/engineering-report.md`;
+verification alone does not establish GitHub delivery.
+
+## Recorded successful host results
+
+The user reported the following results from the complete host acceptance run.
+These results were not rerun inside the restricted Codex environment.
+
+| Suite/check | Result |
+| --- | --- |
+| Backend unit/security | 58 passed |
+| PostgreSQL integration | 42 passed |
+| Frontend API | 13 passed |
+| React component/authentication | 20 passed |
+| Engineering workflow | 14 passed |
+| **Unique standard + integration cases** | **147 passed** |
+| Docker backend | 100 passed (unit + PostgreSQL suites repeated in Docker) |
+| Docker frontend | 33 passed (API + React suites repeated in Docker) |
+| Lint, formatting, TypeScript, production build | Passed through `make verify` |
+| Database startup and migrations | Passed |
+| Authentication HTTP smoke | Passed |
+| API, frontend/nginx, and Vite proxy | Passed |
+| Database failure/recovery | Passed |
+
+Docker results repeat the corresponding standard suites and are not counted again
+in the 147 unique tests. This host evidence supersedes the earlier Docker socket
+restriction in Codex. Retain every acceptance gate below for future changes;
+skipped, blocked, or unexecuted required checks are never passing results.
 
 ## Initial bootstrap in a permitted terminal
 
 ```sh
 cd ~/Desktop/ai-life-companion
 make env
-make lock-backend
-make lock-frontend
 make install
 ```
 
-The first two lock targets need registry access. Python resolution uses uv and
+The checked-in locks are consumed by installation. For intentional dependency
+updates or missing locks, run `make lock-backend` and `make lock-frontend`; these
+targets need registry access. Python resolution uses uv and
 retains the existing lockfiles if either resolution fails. After successful
 resolution, `backend/requirements.lock`, `backend/requirements-dev.lock`, and
 `frontend/package-lock.json` must be reviewed and committed with the milestone.
@@ -32,6 +62,7 @@ make test-integration
 make test-docker
 make up
 make smoke
+make smoke-auth
 make test-vite-proxy
 make test-recovery
 ```
@@ -42,7 +73,7 @@ tests, and the production frontend build. The other targets require the followin
 
 | Gate | Evidence |
 | --- | --- |
-| Database and migrations | PostgreSQL starts; Alembic applies both revisions and enables pgvector |
+| Database and migrations | PostgreSQL starts; Alembic applies all three revisions and enables pgvector |
 | PostgreSQL integration | Every integration case passes against the separate test DB; none skipped |
 | pgvector | Extension version exists and vector distance calculation returns the expected value |
 | Docker tests | Backend and frontend tests pass in the specified container runtimes |
@@ -50,6 +81,11 @@ tests, and the production frontend build. The other targets require the followin
 | Production HTTP smoke | Frontend document, API liveness/readiness, and nginx proxy all pass |
 | Vite proxy | A temporary Vite server on port 5174 reaches the real FastAPI health/readiness routes |
 | Failure/recovery | Stop DB; liveness remains 200, readiness becomes 503; restore DB, readiness recovers without an API restart |
+| Authentication integration | Registration/login, Argon2id storage/rehash, cookie flags, expiry/revocation, and app restart persistence pass against PostgreSQL |
+| CSRF and rate limits | Missing/foreign tokens and origins fail; persistent IP/account limits and reset behavior pass |
+| Ownership | Users cannot read, list, update, delete, or assign ownership of another user's items |
+| Auth HTTP smoke | Real cookie/CSRF round trips and protected-route rejection work through API, nginx, and Vite |
+| Session UI | Register/login/logout, restore/retry, expiry, rate errors, and account view reset pass |
 
 `make test-recovery` intentionally interrupts the local development database. It
 does not delete data, and restores the database even if an outage assertion fails.
@@ -81,3 +117,9 @@ recovery behavior. Record actual commands and pass/fail/skip counts in the
 engineering report. Follow the staged security and remote-history checks in
 `docs/git-workflow.md`, commit the verified milestone, push, and verify the remote
 commit equals the local commit. Report VERIFIED only after required checks pass.
+
+Read `docs/authentication.md` for deployment assumptions and test behavior. The
+authentication HTTP smoke creates no accounts, but creates short-lived anonymous
+sessions and failed-login rate counters. A normal verify run adds three failed
+login attempts to development IP limits; wait for `Retry-After` after repeated runs.
+Do not reset rate tables merely to obtain passing acceptance results.

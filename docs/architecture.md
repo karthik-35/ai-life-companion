@@ -1,4 +1,8 @@
-# Milestone 1A architecture
+# ALC architecture — Milestone 1B
+
+Milestone 1A is the verified foundation at `4227657`. Milestone 1B builds on it
+with PostgreSQL-backed sessions and user isolation; its acceptance results are
+recorded separately in the engineering report.
 
 ```mermaid
 flowchart LR
@@ -63,9 +67,10 @@ The host integration runner derives its test URL from resolved Compose configura
 including publication overrides and the isolated service's credentials. It passes
 the URL to pytest through its environment, with no credential-bearing command line.
 
-The foundation has no authentication, chat, memory, model API integration, background
-jobs, or user-facing data operations. No future domain schema is guessed. The
-`system_metadata` table is limited to application deployment metadata.
+The foundation's `system_metadata` table remains deployment metadata. Milestone 1B
+adds users, hashed server sessions, shared authentication rate counters, and a small
+owned workspace item table. It adds no chat, AI memory, model API integration,
+voice, background agents, or journals.
 
 Runtime acceptance includes both the nginx production proxy and a separate Vite
 development proxy check. A database outage test stops/restarts the development
@@ -73,3 +78,25 @@ database and verifies the existing API process and connection pool recover.
 Dependency lock generation and installation are separate operations, and CI consumes
 the lockfiles. GitHub delivery is gated on full verification and staged security
 review, following `AGENTS.md` and `docs/git-workflow.md`.
+
+## Authentication boundary
+
+The browser receives a host-only HttpOnly cookie containing an opaque random
+session token. PostgreSQL stores only its digest. Every protected endpoint checks
+expiry, revocation, and user activity; login/register rotate sessions and logout
+revokes the stored row. Passwords use Argon2id. Production forces Secure cookies,
+the `__Host-` prefix, HTTPS origins, and explicit database configuration.
+
+CSRF protection binds a derived HMAC token to the active cookie, requires a trusted
+Origin on state changes, and checks Fetch Metadata. Frontend authentication uses
+same-origin proxy requests and transient React state. Revalidation clears cached
+private views before restoring an account after focus/history restoration.
+
+Owner-scoped queries combine the verified user's ID with resource IDs before
+read/update/delete. Input models forbid caller-provided ownership. Foreign IDs
+produce the same 404 as absent IDs. Tests cover every CRUD verb across two users.
+
+PostgreSQL atomic upserts persist login/registration rate limits across processes.
+Untrusted forwarded IP headers are ignored. Authentication metadata has expiration
+indexes and an explicit pruning operation. No migration is run by API startup.
+See [authentication architecture and assumptions](authentication.md) for details.
