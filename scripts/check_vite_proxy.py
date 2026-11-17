@@ -41,7 +41,7 @@ def main() -> None:
                         document = response.read().decode()
                         if (
                             "/src/main.tsx" in document
-                            and "ALC · Foundation" in document
+                            and "ALC · Your companion" in document
                         ):
                             break
                 except URLError:

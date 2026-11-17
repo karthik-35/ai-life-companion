@@ -127,6 +127,10 @@ def test_openapi_documents_versioned_health_contract(client):
         "/api/v1/auth/me",
         "/api/v1/items",
         "/api/v1/items/{item_id}",
+        "/api/v1/conversations",
+        "/api/v1/conversations/providers",
+        "/api/v1/conversations/{conversation_id}",
+        "/api/v1/conversations/{conversation_id}/messages",
     }
     assert "503" in paths["/api/v1/ready"]["get"]["responses"]
 

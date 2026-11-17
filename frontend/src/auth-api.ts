@@ -11,7 +11,7 @@ export class AuthError extends Error {
   }
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   method = "GET",
   body?: unknown,
@@ -21,7 +21,12 @@ async function request<T>(
     "Content-Type": "application/json",
   };
   if (method !== "GET") {
-    const csrf = await request<{ csrf_token: string }>("/auth/csrf");
+    const csrf = await request<{ csrf_token: string }>(
+      "/auth/csrf",
+      "GET",
+      undefined,
+      signal,
+    );
     if (typeof csrf.csrf_token !== "string")
       throw new AuthError(
         502,

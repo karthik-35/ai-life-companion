@@ -29,6 +29,13 @@ function service(initial: User | null = null) {
   };
   const fetch = vi.fn(
     async (path: string, init?: RequestInit): Promise<Response> => {
+      if (path.startsWith("/api/v1/conversations?")) return response([]);
+      if (path === "/api/v1/conversations/providers")
+        return response({
+          default_provider: "ollama",
+          message_max_chars: 8000,
+          providers: [{ id: "ollama", models: ["llama3.2"], configured: true }],
+        });
       if (path === "/api/v1/auth/me") {
         if (options.meFailure) throw new TypeError("network failure");
         return current
@@ -166,6 +173,7 @@ describe("authenticated application", () => {
     await credentials(user);
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByText(alice.email)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Workspace" }));
     expect(
       screen.getByRole("heading", { name: "Private workspace items" }),
     ).toBeInTheDocument();
@@ -275,6 +283,9 @@ describe("authenticated application", () => {
     const api = service(alice);
     api.options.itemsExpired = true;
     render(<AuthApp />);
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Workspace" }));
     expect(
       await screen.findByRole("heading", { name: "Welcome back" }),
     ).toBeInTheDocument();
@@ -285,6 +296,7 @@ describe("authenticated application", () => {
     service(alice);
     const user = userEvent.setup();
     render(<AuthApp />);
+    await user.click(await screen.findByRole("button", { name: "Workspace" }));
     await screen.findByRole("heading", { name: "Private workspace items" });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Add item" })).toBeEnabled(),
@@ -309,6 +321,7 @@ describe("authenticated application", () => {
     const api = service(alice);
     const user = userEvent.setup();
     render(<AuthApp />);
+    await user.click(await screen.findByRole("button", { name: "Workspace" }));
     await screen.findByRole("heading", { name: "Private workspace items" });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Add item" })).toBeEnabled(),

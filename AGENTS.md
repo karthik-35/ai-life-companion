@@ -7,8 +7,9 @@ This file applies to this entire repository and future ALC milestones.
 - Inspect the existing repository, branch, status, README, Makefile, architecture,
   and applicable instructions before changing code. Preserve unrelated work.
 - Complete the requested milestone only. Milestone 1A was verified and pushed at
-  `4227657`. Milestone 1B adds authentication and user isolation. Do not implement
-  AI chat, voice AI, user journals, agents, or long-term memory in this milestone.
+  `4227657`. Milestone 1B was verified and pushed at `1d80cdf`. Milestone 1C adds persistent
+  authenticated AI chat and OpenAI/Ollama provider integration. Do not implement
+  voice AI, user journals, agents, autonomous actions, or long-term memory.
 - Add meaningful automated tests and run the actual Makefile quality gates.
   Investigate failures, fix defects, and rerun relevant checks. Never weaken tests
   or replace PostgreSQL integration with SQLite to obtain passing results.
@@ -81,7 +82,10 @@ Milestone 1A as complete until these conditions are verified.
 Milestone 1B must pass the authentication and isolation gates in
 `docs/verification.md` and `docs/authentication.md` before commit/push. Use the
 user-requested message `feat: add secure authentication and user isolation`.
-Never proceed to Milestone 1C automatically.
+Milestone 1C was explicitly authorized on 2026-11-17. It must pass the complete
+`make verify` workflow and the chat gates in `docs/chat.md` before commit/push.
+Use `feat: add persistent AI chat and provider integration` for Milestone 1C.
+Never proceed to Milestone 2 automatically.
 
 Use concise, descriptive messages, for example:
 

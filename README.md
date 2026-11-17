@@ -1,14 +1,16 @@
-# AI Life Companion · Milestone 1B
+# AI Life Companion · Milestone 1C
 
 React/TypeScript/Vite/Tailwind frontend, FastAPI service, PostgreSQL with pgvector,
 SQLAlchemy models, and explicit Alembic migrations. Milestone 1A was completed,
 verified, and pushed at `4227657`.
 
-Milestone 1B implements registration, login/logout, PostgreSQL-backed cookie sessions,
-CSRF protection, rate limits, and isolated private workspace items. Its complete
-acceptance status is recorded in the [engineering report](docs/engineering-report.md).
-Do not treat blocked checks as passing. AI chat, voice, agents, and long-term memory
-are outside this milestone.
+Milestones 1A and 1B are verified and pushed; the 1B baseline is `1d80cdf`.
+Milestone 1C adds authenticated, persistent AI chat with OpenAI and local Ollama,
+progressive streaming, saved conversation history, safe retries, and a responsive
+companion interface. Existing authentication and workspace tools remain available.
+See [chat setup, API, privacy, and limits](docs/chat.md), and the actual acceptance
+results in the [engineering report](docs/engineering-report.md). Voice, long-term
+memory, agents, and autonomous actions remain outside this milestone.
 
 ## Quick start with Docker
 
@@ -141,7 +143,7 @@ Browser localStorage/sessionStorage are not used for authentication.
 The app restores its session on refresh and revalidates after window focus or a
 browser history restoration. Private views are cleared on logout, session expiry,
 or account change. The example workspace items support owner-scoped list/create/
-read/update/delete. They are labels only and introduce no chat or memory features.
+read/update/delete. They remain labels only; the separate chat view stores completed conversations.
 
 All state changes require an allowed `Origin` and a session-bound CSRF token.
 The frontend obtains that token from `/api/v1/auth/csrf` before each mutation.
@@ -154,6 +156,16 @@ and non-example database credentials. Cookies then use the `__Host-alc_session`
 name and mandatory Secure flag. TLS termination and appropriate database access
 controls remain deployment responsibilities. Default Compose settings are local
 development settings.
+
+## Chat configuration
+
+The default provider is Ollama. Start a local Ollama server and pull an allowed
+model, or configure a backend-only OpenAI key. For a no-cost deterministic demo,
+set `CHAT_ENABLE_MOCK=true` and `CHAT_DEFAULT_PROVIDER=mock` in the private `.env`,
+then run `make up`. Production rejects mock mode. Model selection applies when
+starting a new conversation. Read the [provider configuration guide](docs/chat.md)
+for host versus Docker URLs, cost/privacy details, context limits, and the complete
+chat API contract. No automated verification makes paid API calls.
 
 ## API contract
 
@@ -211,6 +223,11 @@ counters, and owned workspace items. Its downgrade removes those four tables,
 including their data; use backups and explicit review before any live rollback.
 It leaves the 1A metadata and pgvector capability intact.
 
+Revision `0004_persistent_chat` adds owned conversations, fenced idempotent turn
+records, and completed user/assistant messages. Conversation deletion cascades to
+turns and messages. The migration preserves users, sessions, and existing data;
+its downgrade removes only chat tables. See [chat architecture](docs/chat.md).
+
 Run `make auth-prune` periodically to remove expired sessions, sessions revoked
 over a day ago, and expired rate buckets. It preserves users and workspace items.
 
@@ -240,6 +257,8 @@ make smoke              # five HTTP checks against an already running stack
 make smoke-auth         # real cookie/CSRF/protected-route HTTP checks, no user creation
 make test-vite-proxy    # Vite on localhost:5174 proxies the running API
 make test-recovery      # temporarily stop/restart the local development database
+make install-chat-browser # install Chromium for desktop/mobile chat acceptance
+make test-chat          # isolated PostgreSQL + deterministic provider + real Chromium
 make verify             # all required milestone gates, sequentially, fail fast
 ```
 
@@ -282,7 +301,7 @@ access GitHub. It checks identity, reuses or creates the private repository, and
 sets `origin`; it never commits or pushes.
 
 Successfully verified major milestones must be committed and pushed, with the
-remote commit verified afterwards. Milestone 1B remains ineligible until all gates
+remote commit verified afterwards. Milestone 1C remains ineligible until all gates
 in [verification](docs/verification.md) pass and the staged security review is complete.
 
 If using different host ports, set `FRONTEND_URL` and `BACKEND_URL` when running
@@ -297,7 +316,8 @@ for decisions, boundaries, and recorded execution results.
 backend/app/           Configuration, database, models, API
 backend/migrations/    Alembic environment and versioned revisions
 backend/tests/         Unit and PostgreSQL integration tests
-frontend/src/          React workspace, API client, and component tests
+frontend/src/          React chat/workspace, API clients, and component tests
+frontend/e2e/          Real Chromium desktop/mobile chat acceptance
 frontend/nginx.conf    Production static hosting and API proxy
 scripts/smoke.py       Dependency-free running-stack checks
 compose.yaml          Development stack and isolated test profile

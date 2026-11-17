@@ -11,3 +11,6 @@
 .cache
 .local
 docs
+
+**/test-results
+**/playwright-report

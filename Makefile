@@ -11,10 +11,10 @@ export UV_CACHE_DIR := $(CURDIR)/.cache/uv
 
 .PHONY: help env install up down logs ps db migrate migration downgrade dev-backend dev-frontend lint format typecheck test test-unit test-backend test-frontend test-frontend-api test-integration test-db test-docker test-docker-down build check smoke
 .PHONY: lock-backend lock-frontend install-backend install-frontend test-tooling test-vite-proxy test-recovery verify git-status github-setup
-.PHONY: smoke-auth auth-prune
+.PHONY: smoke-auth auth-prune test-chat install-chat-browser
 
 help:
-	@echo "ALC Milestone 1B"
+	@echo "ALC Milestone 1C"
 	@echo "  make env             Create .env without overwriting existing configuration"
 	@echo "  make up              Build and start PostgreSQL, migrations, API, and UI"
 	@echo "  make down            Stop services; preserve database data"
@@ -33,7 +33,9 @@ help:
 	@echo "  make auth-prune      Remove expired authentication metadata (preserves user data)"
 	@echo "  make test-vite-proxy Check Vite's development proxy against the running API"
 	@echo "  make test-recovery   Stop/restart local DB and verify API failure/recovery"
-	@echo "  make verify          Run foundation and Milestone 1B gates; stop on any failure"
+	@echo "  make install-chat-browser Install Chromium for deterministic browser acceptance"
+	@echo "  make test-chat       Run desktop/mobile chat acceptance in an isolated schema"
+	@echo "  make verify          Run foundation, authentication, and chat gates; stop on any failure"
 	@echo "  make github-setup    Configure private GitHub repo after verified CLI authentication"
 
 env:
@@ -148,6 +150,12 @@ smoke-auth:
 auth-prune:
 	cd backend && $(PY) -m app.maintenance
 
+install-chat-browser:
+	cd frontend && npx playwright install chromium
+
+test-chat: test-db
+	$(PY) scripts/check_chat.py
+
 test-vite-proxy:
 	$(PYTHON) scripts/check_vite_proxy.py
 
@@ -166,6 +174,7 @@ verify:
 	$(MAKE) smoke-auth
 	$(MAKE) test-vite-proxy
 	$(MAKE) test-recovery
+	$(MAKE) test-chat
 
 git-status:
 	git status --short --branch

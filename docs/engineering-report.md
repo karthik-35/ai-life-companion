@@ -1,6 +1,149 @@
 # ALC engineering report
 
-## Current milestone — 1B: authentication and user isolation
+## Current milestone — 1C: persistent AI chat and provider integration
+
+**Status: VERIFIED.** The complete `make verify` workflow executed successfully
+in this session on 2026-11-17, including PostgreSQL, Docker, real database outage/
+recovery, and Chromium desktop/mobile chat acceptance. This is fresh executed
+verification, not a reuse of Milestone 1B's host-reported results. The starting
+branch was clean `main` at verified/pushed baseline `1d80cdf`.
+
+### Implemented features and boundaries
+
+- Authenticated conversation creation, owner-scoped listing/opening/history,
+  rename/delete, and JSON or progressive NDJSON message responses.
+- Configurable OpenAI Responses API and local Ollama chat adapters behind an async
+  provider protocol; backend-only secret configuration, model allowlists, bounded
+  connections/time/output, sanitized errors, and no automatic paid retries.
+- A responsive companion UI with conversation sidebar, new chat, model selection,
+  plain-text messages, progressive replies, stop/retry, earlier-history pagination,
+  rename/delete confirmation, loading/error states, and provider privacy copy.
+- Atomic persistence of completed user/assistant pairs, durable request UUIDs,
+  input digests, fenced attempt leases, safe completed replay, crash/timeout cleanup,
+  shared active-request quotas, and bounded recent context. DB connections are
+  released while waiting for provider output.
+- Existing registration, login/logout, session restoration/revalidation, CSRF,
+  cookie handling, health/readiness, and private workspace items are preserved.
+  The prior workspace remains available from the chat sidebar.
+- Authentication on every chat route, ownership scoped before ID lookups, unknown
+  ownership/role fields rejected, a 64 KiB body cap, input/output/storage/rate limits,
+  and untrusted content rendered without executable HTML. Provider error bodies,
+  keys, prompts, and answers are not logged.
+
+No long-term memory, voice, journals, tools, agents, autonomous actions, or
+Milestone 2 work was implemented. Provider configuration, privacy/cost guidance,
+the complete API contract, and limits are in [chat documentation](chat.md).
+
+### Database change
+
+Revision `0004_persistent_chat`, following the preserved 0003 revision, adds:
+
+| Table | Purpose |
+| --- | --- |
+| `conversations` | User-owned titles, provider/model, UTC creation/activity timestamps, owner/activity index |
+| `chat_turns` | Conversation FK, unique conversation/request UUID, input digest, status, attempt fence, deadline, ordering index |
+| `messages` | Turn FK, constrained user/assistant roles, content, provider/model, timestamps, unique turn/role |
+
+Messages belong to conversations through their turn. Cascading foreign keys remove
+turns/messages when a conversation is deleted. The migration adds no changes to
+existing users, sessions, workspace items, pgvector, or named data volumes. Its
+downgrade removes only chat tables/data. Live migration comparison, downgrade/
+re-upgrade, auth preservation, and connection/app persistence tests passed.
+
+### Actual final acceptance results
+
+Final command: `make verify` — **exit 0**. Ignored full execution log:
+`.cache/milestone-1c-delivery.log`.
+
+| Suite/check | Actual result |
+| --- | --- |
+| Backend unit/security/provider tests | 85 passed; integration cases deliberately deselected by the unit target |
+| Real PostgreSQL integration | 78 passed; none skipped |
+| Frontend API contract | 13 passed |
+| React authentication/chat and streaming client | 39 passed |
+| Engineering tooling | 14 passed |
+| Chromium desktop/mobile deterministic chat | 2 passed |
+| **Unique cases** | **231 passed, 0 failed, 0 skipped** |
+| Docker backend (Python 3.13) | 163 passed, repeating the unit + PostgreSQL suites |
+| Docker frontend (Node 22) | 52 passed, repeating API + React/client suites |
+| Python lint/format, ESLint, TypeScript, production build | Passed |
+| Development/test PostgreSQL startup and all migrations | Passed |
+| Healthy Compose startup | Passed; migration exited successfully |
+| HTTP frontend/API/nginx smoke | All five checks passed |
+| Authentication cookie/CSRF HTTP checks | Passed through direct API, nginx, and Vite |
+| Vite development proxy | Passed |
+| Real PostgreSQL outage/recovery | Passed; API stayed live and readiness recovered without API restart |
+
+`make install` consumed the Python locks and ran actual `npm ci` successfully.
+Python `pip check` passed. HTTPX was promoted from the existing development lock to
+runtime with its existing version; baseline dependency versions were retained.
+Playwright was added with a reviewed npm lock, and Chromium installation succeeded.
+No paid AI API call was made. Both provider wire APIs were mocked in automated tests.
+
+Critical acceptance exercises real HTTP delivery before completion and disconnect
+cancellation before the provider deadline; simultaneous claims have one winner;
+stale attempt completion is rejected; failed/interrupted retries save exactly one
+pair. Browser tests register only in a temporary test-DB schema, verify progressive
+text while generation is active, stop/retry, refresh/session restoration, history,
+rename/delete/new chat/logout, no JavaScript errors, and desktop/mobile overflow.
+Desktop/mobile screenshots were visually inspected. Cleanup stops only harness
+processes and drops its schema; no development accounts or volumes are deleted.
+
+### Defects found and corrected during verification
+
+Provider transport initially buffered small chunks, delaying progressive delivery;
+raw arriving chunks now pass immediately. Expanded OpenAPI/schema assertions were
+updated for the added contract while preserving previous checks. Conversation
+buttons received explicit accessible names. Mobile sidebar overflow and message/
+composer layout were corrected through browser inspection. The two existing HTTP
+checks expected the previous Foundation document title; they now require the new
+companion title. Large escaped Unicode responses and title truncation at emoji
+boundaries have explicit passing regression cases. Earlier failed runs were not
+reported as successful acceptance; the complete final workflow passed afterwards.
+
+### Security and delivery review
+
+The existing Git history and private repository were preserved. GitHub CLI identity
+was verified as `karthik-35`; `origin` is the expected private repository and remote
+`main` initially matched `1d80cdf`. No author configuration or remote visibility was
+changed. Source credential-pattern review found zero high-confidence matches.
+`git check-ignore` confirmed private `.env`, caches, virtualenv, dependencies,
+builds, and browser artifacts are ignored; tracked environment files are only the
+local-only examples. Browser artifacts are also excluded from Docker build context.
+All 45 staged files and the complete staged diff were reviewed before the
+delivery commit; only intended Milestone 1C source, tests, configuration, and
+documentation are included. No private configuration or generated artifacts are staged.
+
+Delivery uses the authorized message:
+`feat: add persistent AI chat and provider integration`. The delivery response
+records the resulting hash, push outcome, and remote comparison. Commit and push
+follow successful verification and staged review. No Milestone 2 work follows
+automatically.
+
+### Remaining limitations and launch
+
+Live external OpenAI inference and a downloaded Ollama model were not exercised;
+acceptance uses provider wire mocks and the deterministic local provider. Real use
+requires a valid backend OpenAI key or a reachable Ollama server/installed model.
+Context is character/message bounded, not exact tokenizer accounting. Failed drafts
+are transient; completed history is durable. PostgreSQL messages/backups are
+plaintext under database access controls; provider cancellation cannot guarantee
+remote computation/billing stops or erase external records. See `docs/chat.md`.
+
+```sh
+make up
+# Open http://localhost:5173; register/sign in, choose a configured model, send a message.
+make test-chat
+```
+
+For a no-cost local UI demo, set `CHAT_ENABLE_MOCK=true` and
+`CHAT_DEFAULT_PROVIDER=mock` in the ignored `.env`, then run `make up` and select
+`mock · deterministic`. Production rejects mock mode. For acceptance on a new Mac:
+`make install && make install-chat-browser && make verify`.
+
+---
+
+## Historical milestone — 1B: authentication and user isolation
 
 **Status: VERIFIED by the user's successful regular-Mac-terminal `make verify`
 run, reported on 2026-11-12.** All required automated and runtime acceptance gates

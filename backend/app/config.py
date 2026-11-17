@@ -30,6 +30,61 @@ class Settings(BaseSettings):
     auth_bootstrap_limit: int = Field(default=60, ge=1, le=10000)
     auth_trusted_proxies: list[str] = Field(default_factory=list)
 
+    chat_default_provider: Literal["openai", "ollama", "mock"] = "ollama"
+    openai_api_key: SecretStr = SecretStr("")
+    openai_models: list[str] = Field(default_factory=lambda: ["gpt-4.1-mini"])
+    ollama_models: list[str] = Field(default_factory=lambda: ["llama3.2"])
+    ollama_base_url: str = "http://localhost:11434"
+    chat_enable_mock: bool = False
+    chat_timeout_seconds: int = Field(default=90, ge=1, le=180)
+    chat_context_messages: int = Field(default=20, ge=2, le=100)
+    chat_context_chars: int = Field(default=24000, ge=8000, le=100000)
+    chat_message_max_chars: int = Field(default=8000, ge=1, le=8000)
+    chat_max_output_tokens: int = Field(default=1024, ge=16, le=8192)
+    chat_output_max_chars: int = Field(default=32000, ge=1, le=64000)
+    chat_rate_limit: int = Field(default=20, ge=1, le=1000)
+    chat_active_per_user: int = Field(default=2, ge=1, le=4)
+    chat_max_conversations: int = Field(default=200, ge=1, le=1000)
+    chat_max_messages: int = Field(default=1000, ge=2, le=10000)
+
+    @field_validator("openai_models", "ollama_models")
+    @classmethod
+    def models(cls, values: list[str]) -> list[str]:
+        import re
+
+        if len(values) > 20 or any(
+            not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,99}", v) for v in values
+        ):
+            raise ValueError("Models must be a bounded list of model identifiers")
+        return list(dict.fromkeys(values))
+
+    @field_validator("ollama_base_url")
+    @classmethod
+    def ollama_url(cls, value: str) -> str:
+        from urllib.parse import urlsplit
+
+        parsed = urlsplit(value)
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+            or parsed.path not in {"", "/"}
+        ):
+            raise ValueError("Ollama requires an HTTP(S) server origin without credentials")
+        _ = parsed.port
+        return value
+
+    @model_validator(mode="after")
+    def mock_configuration(self):
+        if self.chat_enable_mock and self.alc_environment == "production":
+            raise ValueError("Mock chat is prohibited in production")
+        if self.chat_default_provider == "mock" and not self.chat_enable_mock:
+            raise ValueError("Mock chat requires explicit opt-in")
+        return self
+
     @field_validator("auth_trusted_proxies")
     @classmethod
     def trusted_proxies(cls, values: list[str]) -> list[str]:

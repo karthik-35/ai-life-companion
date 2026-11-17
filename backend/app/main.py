@@ -13,17 +13,22 @@ from starlette.exceptions import HTTPException
 
 from app import __version__
 from app.auth import router as auth_router
+from app.chat import router as chat_router
+from app.chat_limits import ChatBodyLimit
 from app.config import Settings
 from app.db import create_db_engine
 from app.errors import APIError
 from app.health import router
 from app.items import router as items_router
+from app.providers import get_provider
 from app.security import dummy_password_hash
 
 logger = logging.getLogger(__name__)
 
 
-def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, engine: Engine | None = None, provider_factory=get_provider
+) -> FastAPI:
     config = settings or Settings()
     db_engine = engine if engine is not None else create_db_engine(config)
 
@@ -38,12 +43,14 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
 
     app = FastAPI(
         title="AI Life Companion API",
-        description="Milestone 1B: server-side sessions and user isolation.",
+        description="Milestone 1C: authenticated persistent AI chat.",
         version=__version__,
         lifespan=lifespan,
     )
     app.state.settings = config
     app.state.engine = db_engine
+    app.state.provider_factory = provider_factory
+    app.add_middleware(ChatBodyLimit)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -65,7 +72,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
             )
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
-        if request.url.path.startswith(("/api/v1/auth", "/api/v1/items")):
+        if request.url.path.startswith(("/api/v1/auth", "/api/v1/items", "/api/v1/conversations")):
             response.headers["Cache-Control"] = "no-store"
             response.headers["Vary"] = "Cookie"
         return response
@@ -110,6 +117,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None) -
     app.include_router(router, include_in_schema=False)
     app.include_router(auth_router, prefix="/api/v1")
     app.include_router(items_router, prefix="/api/v1")
+    app.include_router(chat_router, prefix="/api/v1")
     # Outer CORS middleware also covers standardized error responses.
     app.add_middleware(
         CORSMiddleware,

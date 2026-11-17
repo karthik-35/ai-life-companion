@@ -1,4 +1,4 @@
-# ALC architecture — Milestone 1B
+# ALC architecture — Milestone 1C
 
 Milestone 1A is the verified foundation at `4227657`. Milestone 1B builds on it
 with PostgreSQL-backed sessions and user isolation; its acceptance results are
@@ -13,7 +13,8 @@ flowchart LR
     DB --> Volume[Named development volume]
 ```
 
-The frontend is a TypeScript React application with a single workspace overview.
+The frontend is a TypeScript React application with a companion chat view and an
+existing workspace overview accessible through the sidebar.
 Tailwind CSS is integrated through its Vite plugin and CSS import, alongside the
 existing component styling. The integration follows the
 [official Tailwind Vite guide](https://tailwindcss.com/docs/installation/using-vite).
@@ -69,8 +70,9 @@ the URL to pytest through its environment, with no credential-bearing command li
 
 The foundation's `system_metadata` table remains deployment metadata. Milestone 1B
 adds users, hashed server sessions, shared authentication rate counters, and a small
-owned workspace item table. It adds no chat, AI memory, model API integration,
-voice, background agents, or journals.
+owned workspace item table. Milestone 1C adds conversations, turn leases, and
+completed messages. It introduces provider text generation without memory,
+voice, background agents, tools, or journals.
 
 Runtime acceptance includes both the nginx production proxy and a separate Vite
 development proxy check. A database outage test stops/restarts the development
@@ -100,3 +102,41 @@ PostgreSQL atomic upserts persist login/registration rate limits across processe
 Untrusted forwarded IP headers are ignored. Authentication metadata has expiration
 indexes and an explicit pruning operation. No migration is run by API startup.
 See [authentication architecture and assumptions](authentication.md) for details.
+
+## Chat boundary and persistence decision
+
+```mermaid
+flowchart LR
+    Chat[React chat] -->|cookie + CSRF / POST NDJSON| API[FastAPI chat routes]
+    API -->|bounded async text stream| Adapter[Provider protocol]
+    Adapter --> OpenAI[OpenAI Responses API]
+    Adapter --> Ollama[Configured Ollama server]
+    API -->|short transactions in thread pool| PG[(Conversations / turns / messages)]
+```
+
+Conversations inherit the existing ownership boundary. History joins messages
+through their conversation-owned turn; callers cannot supply roles, owner IDs,
+provider URLs, system instructions, or tool options. Private responses disable
+caching. nginx passes progressive output without buffering. Rendering uses plain
+React text, with no executable HTML or provider-generated actions.
+
+A durable turn/attempt lease was chosen over a database transaction held open
+through generation. This releases pooled connections while waiting for AI, permits
+safe takeover after a crash, and fences stale completions. Completed user and
+assistant messages commit together; partial/failing replies are transient. Unique
+request IDs make completed retries replayable after a lost terminal stream event.
+A per-user DB lock serializes active-generation and storage quotas across workers.
+No automatic paid retry or fallback crosses the selected provider boundary.
+
+Provider adapters use documented HTTP APIs behind a small async protocol; HTTPX
+is promoted from the existing dev lock to runtime while existing dependency versions
+are preserved. OpenAI uses `store=false`; Ollama uses a configured trusted origin.
+Configuration and connection status are distinct: provider discovery exposes the
+allowlist and key-presence flag, while an actual send handles reachability errors.
+The server caps history, messages, time, tokens, output, active generations, and
+attempt rates. These are application limits, not a production billing guarantee.
+
+See [chat contract and operational decisions](chat.md) for schema relationships,
+cancellation/idempotency semantics, pagination, privacy, configuration, and the
+isolated deterministic browser acceptance workflow. All prior verification gates
+remain required; `make verify` additionally runs desktop/mobile chat acceptance.

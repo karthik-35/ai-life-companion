@@ -1,10 +1,9 @@
 # Permanent ALC GitHub delivery workflow
 
-Milestone 1A was verified and pushed at `4227657`. For Milestone 1B, complete the
-authentication gates and update the report before committing with
-`feat: add secure authentication and user isolation`. The foundation's initial
-repository/bootstrap commands below are retained for reference; do not reinitialize
-or replace the existing checkout/remote.
+Milestone 1A was verified and pushed at `4227657`; Milestone 1B at `1d80cdf`.
+Milestone 1C must pass all foundation, authentication, and chat gates before commit:
+`feat: add persistent AI chat and provider integration`. The bootstrap commands below
+are retained for reference; do not reinitialize or replace the existing checkout/remote.
 
 Expected account/repository: **karthik-35/ai-life-companion**. New repository
 visibility: **PRIVATE**. Integration branch: **main**. Remote: **origin**.
@@ -71,7 +70,7 @@ and resolve its relationship to the local project before integrating into main.
 ## Verification and staged security review
 
 Implement and test each milestone; use a feature branch when its size warrants one.
-Update documentation. Milestone 1B requires **all** of `make verify` to pass, along
+Update documentation. Milestone 1C requires **all** of `make verify` to pass, along
 with reproducible installation from the reviewed locks. Blocked/skipped gates
 prevent milestone completion. Retain the previously verified foundation checks.
 
@@ -87,7 +86,7 @@ Only clearly marked `.env.example` and `.env.test.example` are acceptable enviro
 files. Check previously tracked files separately; adding ignore rules does not
 untrack secrets. Review source and data files for credentials and personal data.
 
-For the verified authentication milestone, stage only intended project paths:
+For the verified chat milestone, stage only intended project paths:
 
 ```sh
 git add .env.example .github/workflows/ci.yml AGENTS.md README.md Makefile \
@@ -107,7 +106,7 @@ If anything is uncertain, leave it uncommitted until reviewed. Never add `.env`.
 Only after full verification, staged review, and safe integration into `main`:
 
 ```sh
-git commit -m "feat: add secure authentication and user isolation"
+git commit -m "feat: add persistent AI chat and provider integration"
 git push origin main
 git rev-parse HEAD
 git ls-remote origin refs/heads/main

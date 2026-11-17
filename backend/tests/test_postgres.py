@@ -22,6 +22,9 @@ def test_upgrade_creates_seeded_schema(postgres_engine):
             "user_sessions",
             "auth_rate_limits",
             "workspace_items",
+            "conversations",
+            "chat_turns",
+            "messages",
         }
         assert (
             connection.scalar(

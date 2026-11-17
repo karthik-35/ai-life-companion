@@ -19,7 +19,7 @@ def main() -> None:
     with urlopen(frontend, timeout=10) as response:
         if (
             response.status != 200
-            or "<title>ALC · Foundation</title>" not in response.read().decode()
+            or "<title>ALC · Your companion</title>" not in response.read().decode()
         ):
             raise SystemExit("FAIL frontend document")
     print("PASS frontend document — all five HTTP checks passed")

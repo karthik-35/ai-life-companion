@@ -1,4 +1,60 @@
-# Milestone 1B verification
+# Milestone 1C verification
+
+Baseline: `1d80cdf` (verified/pushed Milestone 1B). Milestone 1C retains every
+foundation/authentication gate and adds persistent-chat acceptance. See
+[chat setup and API](chat.md) for provider configuration and exact retry semantics.
+
+Current status: **VERIFIED** by a complete `make verify` execution in this session
+on 2026-11-17. All required gates passed, with no failed or skipped required checks.
+The run passed 231 unique test cases: 85 backend unit/security, 78 PostgreSQL,
+13 frontend API, 39 React/stream-client, 14 tooling, and 2 desktop/mobile browser
+cases. Docker repeated 163 backend and 52 frontend cases successfully. Earlier
+frontend title assertions, mobile layout, and Unicode edge failures were corrected
+before the successful final run. Git delivery follows the staged security review;
+its exact commit is reported separately.
+
+Install dependencies with `make install`, then install the real-browser runtime
+once with `make install-chat-browser`. Run `make verify`; it executes sequentially:
+
+```sh
+make check
+make db
+make migrate
+make test-integration
+make test-docker
+make up
+make smoke
+make smoke-auth
+make test-vite-proxy
+make test-recovery
+make test-chat
+```
+
+The fourth migration must preserve existing accounts/sessions while adding chat.
+Required chat evidence includes authenticated CRUD and history, all cross-user
+verbs, CSRF, provider wire mocks for OpenAI and Ollama, sanitized failures/timeouts,
+output/context/storage/rate/concurrency limits, atomic completed-message pairs,
+completed retry replay, stale lease fencing, simultaneous claim serialization,
+and real HTTP disconnect cancellation. Existing PostgreSQL migration comparison,
+upgrade/downgrade, pgvector, authentication, and failure/recovery checks remain.
+
+`make test-chat` uses the isolated Compose test DB, a unique temporary schema,
+backend port 8002, Vite port 5175, and a deterministic opt-in local provider.
+Chromium desktop (1440×1000) and mobile (390×844) must verify registration,
+progressive output before completion, stop/retry without duplicate saved pairs,
+reload/session restoration, open previous history, rename/delete, new chat, and
+logout. Both cases check viewport overflow and JavaScript errors. Screenshots are
+visually reviewed. The harness removes only its schema/processes in cleanup.
+No paid API access or development test accounts are needed.
+
+If a prerequisite is unavailable, record the exact failure and run these same
+commands in a regular Mac terminal. Skipped, blocked, and unexecuted checks never
+count as passed. Live external-provider inference is optional and is not claimed
+by mocked acceptance. Do not delete database volumes to repair verification.
+
+---
+
+# Historical Milestone 1B verification
 
 Milestone 1A was verified and pushed at `4227657`. These gates apply to the current
 authentication/isolation milestone while retaining all foundation checks.
@@ -73,7 +129,7 @@ tests, and the production frontend build. The other targets require the followin
 
 | Gate | Evidence |
 | --- | --- |
-| Database and migrations | PostgreSQL starts; Alembic applies all three revisions and enables pgvector |
+| Database and migrations | PostgreSQL starts; Alembic applies all four revisions and enables pgvector |
 | PostgreSQL integration | Every integration case passes against the separate test DB; none skipped |
 | pgvector | Extension version exists and vector distance calculation returns the expected value |
 | Docker tests | Backend and frontend tests pass in the specified container runtimes |

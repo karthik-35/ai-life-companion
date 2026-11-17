@@ -27,6 +27,8 @@ export default defineConfig({
         "src/AuthApp.tsx",
         "src/PrivateItems.tsx",
         "src/auth-api.ts",
+        "src/ChatApp.tsx",
+        "src/chat-api.ts",
       ],
       reporter: ["text", "lcov"],
     },

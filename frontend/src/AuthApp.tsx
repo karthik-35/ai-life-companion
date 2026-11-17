@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { FormEvent } from "react";
 import App from "./App";
+import ChatApp from "./ChatApp";
 import { AuthError, authApi } from "./auth-api";
 import type { User } from "./auth-api";
 import PrivateItems from "./PrivateItems";
@@ -138,7 +139,14 @@ export default function AuthApp() {
       />
     );
   return (
-    <App
+    <ChatApp
+      key={user.id}
+      onExpired={expired}
+      workspace={
+        <App>
+          <PrivateItems onExpired={expired} />
+        </App>
+      }
       account={
         <div className="account-controls">
           <span>{user.email}</span>
@@ -148,9 +156,7 @@ export default function AuthApp() {
           {error && <span role="alert">{error}</span>}
         </div>
       }
-    >
-      <PrivateItems key={user.id} onExpired={expired} />
-    </App>
+    />
   );
 }
 
