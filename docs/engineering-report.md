@@ -1,5 +1,9 @@
 # ALC engineering report
 
+The subsequent host-style portfolio review and its validation results are recorded
+in [the repository review](portfolio-review.md). The milestone records below retain
+their original dates and test counts.
+
 ## Current milestone — 1C: persistent AI chat and provider integration
 
 **Status: VERIFIED.** The complete `make verify` workflow executed successfully

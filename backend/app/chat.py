@@ -215,9 +215,8 @@ def claim(engine, settings, user_id, conversation_id, body):
             .select_from(ChatTurn)
             .where(ChatTurn.conversation_id == conversation_id)
         )
-        if (
-            completed * 2 + 2 > settings.chat_max_messages
-            or attempts >= settings.chat_max_messages * 2
+        if completed * 2 + 2 > settings.chat_max_messages or (
+            turn is None and attempts >= settings.chat_max_messages * 2
         ):
             raise APIError(
                 409, "conversation_limit", "This conversation is full. Start a new chat."

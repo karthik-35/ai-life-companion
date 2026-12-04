@@ -4,7 +4,7 @@ Baseline: `1d80cdf` (verified/pushed Milestone 1B). Milestone 1C retains every
 foundation/authentication gate and adds persistent-chat acceptance. See
 [chat setup and API](chat.md) for provider configuration and exact retry semantics.
 
-Current status: **VERIFIED** by a complete `make verify` execution in this session
+Baseline `0850d63` status: **VERIFIED** by a complete `make verify` execution
 on 2026-11-17. All required gates passed, with no failed or skipped required checks.
 The run passed 231 unique test cases: 85 backend unit/security, 78 PostgreSQL,
 13 frontend API, 39 React/stream-client, 14 tooling, and 2 desktop/mobile browser
@@ -12,6 +12,10 @@ cases. Docker repeated 163 backend and 52 frontend cases successfully. Earlier
 frontend title assertions, mobile layout, and Unicode edge failures were corrected
 before the successful final run. Git delivery follows the staged security review;
 its exact commit is reported separately.
+
+For the subsequent portfolio review and its local validation results, see
+[the repository review](portfolio-review.md). Historical counts below describe
+their dated milestone, not later working-tree changes.
 
 Install dependencies with `make install`, then install the real-browser runtime
 once with `make install-chat-browser`. Run `make verify`; it executes sequentially:

@@ -8,8 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "karthik-35/ai-life-companion"
 EXPECTED_USER = "karthik-35"
 DESCRIPTION = (
-    "AI Life Companion — a production-oriented AI companion with long-term memory, "
-    "voice AI, intelligent agents, and personalized assistance."
+    "Authenticated AI chat with persistent PostgreSQL history, streaming OpenAI/Ollama "
+    "adapters, and fenced, idempotent turn persistence. React + FastAPI."
 )
 REMOTE_URL = f"https://github.com/{REPOSITORY}.git"
 ALLOWED_REMOTES = {

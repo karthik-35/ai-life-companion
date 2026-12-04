@@ -168,6 +168,9 @@ history is durable. No background request resumes after an application restart.
 Creation is separately limited to 30 requests/user/minute. Turn rows are capped at
 twice the configured message limit, including failed request IDs. Rate counters use
 the existing shared expiring PostgreSQL table and `make auth-prune` maintenance.
+At the turn-record cap, new request IDs are rejected; an existing failed request ID
+can still be retried if the completed-message and active-request limits permit it.
+Retries reuse the turn row and remain subject to the send rate limit.
 Limits apply to each account; they do not replace deployment-wide bot protection.
 Context characters are a bounded approximation, not exact tokenizer accounting;
 older complete pairs are omitted once either budget is exhausted. The fixed system

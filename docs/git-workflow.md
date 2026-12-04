@@ -1,8 +1,9 @@
 # Permanent ALC GitHub delivery workflow
 
 Milestone 1A was verified and pushed at `4227657`; Milestone 1B at `1d80cdf`.
-Milestone 1C must pass all foundation, authentication, and chat gates before commit:
-`feat: add persistent AI chat and provider integration`. The bootstrap commands below
+Milestone 1C was verified and pushed at `0850d63` with message
+`feat: add persistent AI chat and provider integration`. Subsequent changes retain
+the foundation, authentication, and chat gates. The bootstrap commands below
 are retained for reference; do not reinitialize or replace the existing checkout/remote.
 
 Expected account/repository: **karthik-35/ai-life-companion**. New repository
@@ -11,6 +12,8 @@ visibility: **PRIVATE**. Integration branch: **main**. Remote: **origin**.
 The policy in `AGENTS.md` requires a commit and verified push after every
 successfully completed major feature/milestone. It does not authorize pushing
 unfinished work as a completed milestone, rewriting history, or changing visibility.
+An explicit task instruction to withhold commits/pushes takes precedence; the
+portfolio review changes must remain uncommitted until the user approves.
 
 ## Authentication and repository setup
 

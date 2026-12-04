@@ -1,7 +1,8 @@
 # Milestone 1B authentication and user isolation
 
-Milestone 1A is the verified baseline at `4227657`. Milestone 1B adds authentication
-without introducing chat, memory, voice, journals, or agents. Full acceptance
+Milestone 1A is the verified baseline at `4227657`. This document describes the
+authentication layer introduced in Milestone 1B and retained by the current
+[persistent chat implementation](chat.md). Full acceptance
 requires the PostgreSQL and runtime gates in `docs/verification.md`.
 
 ## Identity and passwords
@@ -139,7 +140,8 @@ users, and items are preserved. No automatic account deletion is introduced.
   recovery, breached-password screening, and MFA are outside this milestone.
 - Login/register can switch the current session but never transfer item ownership.
   Changing a password through a future recovery flow must also revoke old sessions.
-- There is no JWT, OAuth provider, chat, memory, voice, or agent implementation.
+- Authentication uses opaque server sessions, not JWT or OAuth. Chat is implemented
+  separately; memory, voice, and agents are not implemented.
 
 ## Acceptance
 

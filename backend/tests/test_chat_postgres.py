@@ -357,6 +357,28 @@ def test_output_limit_does_not_save_partial_messages(chat):
     assert chat.client.get(f"{BASE}/{c['id']}/messages").json()["messages"] == []
 
 
+def test_turn_record_cap_blocks_new_ids_but_allows_failed_turn_retry(chat):
+    chat.client.app.state.settings = chat.settings.model_copy(update={"chat_max_messages": 2})
+    c = conversation(chat.client)
+    request_ids = [str(uuid4()) for _ in range(4)]
+    chat.provider.failure = "unavailable"
+    for rid in request_ids:
+        assert send(chat.client, c["id"], rid, stream=False).status_code == 503
+    assert len(chat.provider.calls) == 4
+    chat.provider.failure = None
+    assert send(chat.client, c["id"], stream=False).status_code == 409
+    assert len(chat.provider.calls) == 4
+    assert send(chat.client, c["id"], request_ids[-1], stream=False).status_code == 200
+    assert send(chat.client, c["id"], request_ids[-1], stream=False).status_code == 200
+    assert len(chat.provider.calls) == 5
+    with Session(chat.engine) as db:
+        assert db.scalar(select(func.count()).select_from(ChatTurn)) == 4
+        assert db.scalar(select(func.count()).select_from(Message)) == 2
+    # The completed-message cap still applies to other failed turns.
+    assert send(chat.client, c["id"], request_ids[0], stream=False).status_code == 409
+    assert len(chat.provider.calls) == 5
+
+
 def test_chat_downgrade_preserves_authentication_and_upgrade_data(chat):
     c = conversation(chat.client)
     send(chat.client, c["id"])
